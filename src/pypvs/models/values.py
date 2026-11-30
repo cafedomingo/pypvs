@@ -13,7 +13,7 @@ import math
 import re
 import time
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any, overload
 
 # "TBD" is varserver's default for a string variable nothing has set
@@ -108,10 +108,16 @@ def get_unix_time(data: Mapping[str, Any], key: str) -> datetime | None:
 def get_report_time(data: Mapping[str, Any]) -> int:
     """A device's msmtEps ("2024-09-30T16:15:00Z") in UTC seconds.
 
-    Returns 0 if it is absent or malformed.
+    Returns 0 if it is absent, malformed, or a date without a time.
     """
+    raw = get_str(data, "msmtEps")
     try:
-        dt = datetime.fromisoformat(get_str(data, "msmtEps"))
+        date.fromisoformat(raw)
+        return 0
+    except ValueError:
+        pass
+    try:
+        dt = datetime.fromisoformat(raw)
     except ValueError:
         return 0
     if dt.tzinfo is None:

@@ -125,6 +125,8 @@ def test_get_unix_time_rejects_implausible(raw):
         ({"msmtEps": "2024-09-30T18:15:00+02:00"}, 1727712900),
         ({}, 0),
         ({"msmtEps": "not a date"}, 0),
+        ({"msmtEps": "2024-09-30"}, 0),
+        ({"msmtEps": "20240930"}, 0),
     ],
 )
 def test_get_report_time(data, expected):
