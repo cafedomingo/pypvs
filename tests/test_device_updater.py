@@ -23,6 +23,7 @@ def inverter_vars(*serials):
         out[f"{base}/sn"] = sn
         out[f"{base}/p3phsumKw"] = "0.25"
         out[f"{base}/ltea3phsumKwh"] = "1200.5"
+        out[f"{base}/msmtEps"] = "2026-04-10T11:30:00Z"
     return out
 
 
@@ -52,10 +53,31 @@ def test_devices_are_keyed_by_serial_and_kept_raw():
 
 
 def test_meters_come_from_the_meter_variables():
-    meter = {"/sys/devices/meter/0/sn": "M1", "/sys/devices/meter/0/p3phsumKw": "1.5"}
+    params = {"sn": "M1", "p3phsumKw": "1.5", "msmtEps": "2026-04-10T11:30:00Z"}
+    meter = {f"/sys/devices/meter/0/{k}": v for k, v in params.items()}
     devices, data = read(PVSDeviceUpdater(PVSMeter), inverter_vars("A") | meter)
     assert devices["M1"].power_3ph_kw == 1.5
-    assert data.raw == {Match.METERS: [{"sn": "M1", "p3phsumKw": "1.5"}]}
+    assert data.raw == {Match.METERS: [params]}
+
+
+@pytest.mark.parametrize("when", [None, "", "N/A"])
+def test_devices_without_a_measurement_time_are_skipped(caplog, when):
+    meters = {
+        "/sys/devices/meter/0/sn": "M0",
+        "/sys/devices/meter/0/netLtea3phsumKwh": "0.000000",
+        "/sys/devices/meter/1/sn": "M1",
+        "/sys/devices/meter/1/netLtea3phsumKwh": "31882.349609",
+        "/sys/devices/meter/1/msmtEps": "2026-04-10T11:30:00Z",
+    }
+    if when is not None:
+        meters["/sys/devices/meter/0/msmtEps"] = when
+    caplog.set_level(logging.INFO, logger="pypvs")
+
+    devices, data = read(PVSDeviceUpdater(PVSMeter), meters)
+
+    assert list(devices) == ["M1"]
+    assert [d["sn"] for d in data.raw[Match.METERS]] == ["M1"]
+    assert "Skipping meter 0 with no measurement time" in caplog.text
 
 
 def test_short_var_names_are_ignored():

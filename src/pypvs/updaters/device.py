@@ -9,30 +9,38 @@ from ..models.inverter import PVSInverter
 from ..models.meter import PVSMeter
 from ..models.pvs import PVSData
 from ..models.transfer_switch import PVSTransferSwitch
+from ..models.values import get_report_time
 
 _LOGGER = logging.getLogger(__name__)
+
+_NO_DEVICES = "none with a serial number and measurement time"
 
 
 def group_device_vars(vars_dict: dict[str, Any]) -> list[dict[str, Any]]:
     """Pack /sys/devices/{kind}/{i}/{param} vars into one dict per device.
 
-    Ordered by index; devices without a serial number are dropped.
+    Ordered by index; devices without a serial number or measurement time are
+    dropped.
 
     Raises:
         ValueError: If an index is not an integer.
     """
     grouped: dict[int, dict[str, Any]] = {}
+    kind = "device"
     for key, val in vars_dict.items():
         # e.g. '/sys/devices/meter/0/freqHz' -> index 0, param 'freqHz'
         parts = key.split("/")
         if len(parts) >= 6:
+            kind = parts[3]
             grouped.setdefault(int(parts[4]), {})[parts[5]] = val
     devices = []
     for idx in sorted(grouped):
-        if grouped[idx].get("sn"):
-            devices.append(grouped[idx])
-        else:
+        if not grouped[idx].get("sn"):
             _LOGGER.debug("Skipping device %d with no serial number", idx)
+        elif not get_report_time(grouped[idx]):
+            _LOGGER.info("Skipping %s %d with no measurement time", kind, idx)
+        else:
+            devices.append(grouped[idx])
     return devices
 
 
@@ -65,7 +73,7 @@ class PVSDeviceUpdater(Generic[M]):
             mine = {k: v for k, v in device_vars.items() if k.startswith(match)}
             try:
                 devices = group_device_vars(mine)
-                problem = "" if devices else "none with a serial number"
+                problem = "" if devices else _NO_DEVICES
             except ValueError as e:
                 devices, problem = [], str(e)
 

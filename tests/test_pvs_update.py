@@ -43,10 +43,16 @@ def make_pvs(device_responses, sys_type=SysType.PV_ONLY):
     return pvs, queries
 
 
-INV = {"/sys/devices/inverter/0/sn": "A", "/sys/devices/inverter/0/p3phsumKw": "0.3"}
-METER = {"/sys/devices/meter/0/sn": "M"}
-ESS = {"/sys/devices/ess/0/sn": "E"}
-SWITCH = {"/sys/devices/transfer_switch/0/sn": "T"}
+def device(kind, sn, **params):
+    base = f"/sys/devices/{kind}/0"
+    params = {"sn": sn, "msmtEps": "2026-04-10T11:30:00Z", **params}
+    return {f"{base}/{k}": v for k, v in params.items()}
+
+
+INV = device("inverter", "A", p3phsumKw="0.3")
+METER = device("meter", "M")
+ESS = device("ess", "E")
+SWITCH = device("transfer_switch", "T")
 UNLISTED = PVSCommunicationError("HTTP 400", status=400)
 DEVICE_MATCHES = (Match.INVERTERS, Match.METERS, Match.ESS, Match.TRANSFER_SWITCH)
 
